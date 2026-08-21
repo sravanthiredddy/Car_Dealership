@@ -62,4 +62,21 @@ export class AuthService {
       token,
     };
   }
+
+  verifyToken(token: string): { id: string; email: string; role: 'USER' | 'ADMIN' } {
+    try {
+      return jwt.verify(token, this.jwtSecret) as {
+        id: string;
+        email: string;
+        role: 'USER' | 'ADMIN';
+      };
+    } catch {
+      throw new Error('Invalid or expired token');
+    }
+  }
+
+  authorizeRole(token: string, allowedRoles: Array<'USER' | 'ADMIN'>): boolean {
+    const payload = this.verifyToken(token);
+    return allowedRoles.includes(payload.role);
+  }
 }

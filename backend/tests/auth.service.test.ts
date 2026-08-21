@@ -85,4 +85,46 @@ describe('AuthService', () => {
       ).rejects.toThrow('Invalid credentials');
     });
   });
+
+  describe('Token Verification & Role Authorization', () => {
+    let token: string;
+
+    beforeEach(async () => {
+      await authService.register({
+        name: 'Admin User',
+        email: 'admin@example.com',
+        password: 'AdminPassword123!',
+        role: 'ADMIN',
+      });
+
+      const loginRes = await authService.login({
+        email: 'admin@example.com',
+        password: 'AdminPassword123!',
+      });
+      token = loginRes.token;
+    });
+
+    it('should verify a valid token and return decoded payload', () => {
+      const payload = authService.verifyToken(token);
+      expect(payload).toHaveProperty('id');
+      expect(payload.email).toBe('admin@example.com');
+      expect(payload.role).toBe('ADMIN');
+    });
+
+    it('should throw an error for an invalid or tampered token', () => {
+      expect(() => authService.verifyToken('invalid.token.here')).toThrow(
+        'Invalid or expired token'
+      );
+    });
+
+    it('should authorize user matching allowed roles', () => {
+      const isAuthorized = authService.authorizeRole(token, ['ADMIN']);
+      expect(isAuthorized).toBe(true);
+    });
+
+    it('should reject user not matching allowed roles', () => {
+      const isAuthorized = authService.authorizeRole(token, ['USER']);
+      expect(isAuthorized).toBe(false);
+    });
+  });
 });
