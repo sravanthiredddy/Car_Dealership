@@ -3,9 +3,11 @@ import cors from 'cors';
 import { AuthService } from './services/auth.service';
 import { CarService } from './services/car.service';
 import { OrderService } from './services/order.service';
-import { InMemoryUserRepository } from './repositories/user.repository';
-import { InMemoryCarRepository } from './repositories/car.repository';
-import { InMemoryOrderRepository } from './repositories/order.repository';
+import {
+  PrismaUserRepository,
+  PrismaCarRepository,
+  PrismaOrderRepository,
+} from './repositories/prisma.repository';
 import { createApiRouter } from './routes/api.routes';
 
 export const createApp = (): Application => {
@@ -14,10 +16,10 @@ export const createApp = (): Application => {
   app.use(cors());
   app.use(express.json());
 
-  // Instantiate Repositories and Services
-  const userRepo = new InMemoryUserRepository();
-  const carRepo = new InMemoryCarRepository();
-  const orderRepo = new InMemoryOrderRepository();
+  // Use persistent database repositories
+  const userRepo = new PrismaUserRepository();
+  const carRepo = new PrismaCarRepository();
+  const orderRepo = new PrismaOrderRepository();
 
   const authService = new AuthService(userRepo);
   const carService = new CarService(carRepo);
