@@ -14,4 +14,14 @@ export type CreateUserDTO = {
   role?: 'USER' | 'ADMIN';
 };
 
+export type LoginDTO = {
+  email: string;
+  password: string;
+};
+
 export type UserResponse = Omit<User, 'passwordHash'>;
+
+export interface AuthResponse {
+  user: UserResponse;
+  token: string;
+}

@@ -1,10 +1,20 @@
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
+import * as jwt from 'jsonwebtoken';
 import type { IUserRepository } from '../repositories/user.repository';
-import type { CreateUserDTO, User, UserResponse } from '../models/user.model';
+import type {
+  CreateUserDTO,
+  LoginDTO,
+  User,
+  UserResponse,
+  AuthResponse,
+} from '../models/user.model';
 
 export class AuthService {
-  constructor(private userRepository: IUserRepository) {}
+  constructor(
+    private userRepository: IUserRepository,
+    private jwtSecret: string = process.env.JWT_SECRET || 'test-jwt-secret'
+  ) {}
 
   async register(data: CreateUserDTO): Promise<UserResponse> {
     const existing = await this.userRepository.findByEmail(data.email);
@@ -27,5 +37,29 @@ export class AuthService {
     const savedUser = await this.userRepository.create(newUser);
     const { passwordHash: _, ...response } = savedUser;
     return response;
+  }
+
+  async login(credentials: LoginDTO): Promise<AuthResponse> {
+    const user = await this.userRepository.findByEmail(credentials.email);
+    if (!user) {
+      throw new Error('Invalid credentials');
+    }
+
+    const isMatch = await bcrypt.compare(credentials.password, user.passwordHash);
+    if (!isMatch) {
+      throw new Error('Invalid credentials');
+    }
+
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role },
+      this.jwtSecret,
+      { expiresIn: '1d' }
+    );
+
+    const { passwordHash: _, ...userResponse } = user;
+    return {
+      user: userResponse,
+      token,
+    };
   }
 }
