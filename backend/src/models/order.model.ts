@@ -1,4 +1,6 @@
-export type OrderStatus = 'PENDING' | 'COMPLETED' | 'CANCELLED';
+import { Car } from './car.model';
+
+export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
 
 export interface Order {
   id: string;
@@ -8,6 +10,7 @@ export interface Order {
   status: OrderStatus;
   createdAt: Date;
   updatedAt: Date;
+  car?: Partial<Car>;
 }
 
 export type CreateOrderDTO = {

@@ -1,93 +1,56 @@
+import { PrismaClient } from '@prisma/client';
+import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import bcrypt from 'bcrypt';
-import { prisma } from '../src/repositories/prisma.repository';
+import path from 'path';
+
+const dbPath = path.resolve(__dirname, '../dev.db');
+const adapter = new PrismaBetterSqlite3({ url: dbPath });
+const prisma = new PrismaClient({ adapter });
 
 async function main() {
   console.log('🌱 Seeding database...');
 
-  // 1. Clean existing records
   await prisma.order.deleteMany();
   await prisma.car.deleteMany();
   await prisma.user.deleteMany();
 
-  // 2. Create Default Admin & Customer Users
-  const adminPasswordHash = await bcrypt.hash('Admin@123', 10);
-  const userPasswordHash = await bcrypt.hash('User@123', 10);
+  const hashedAdminPassword = await bcrypt.hash('Admin@123', 10);
+  const hashedUserPassword = await bcrypt.hash('User@123', 10);
 
   const admin = await prisma.user.create({
     data: {
       name: 'System Admin',
       email: 'admin@dealership.com',
-      passwordHash: adminPasswordHash,
+      password: hashedAdminPassword,
       role: 'ADMIN',
     },
   });
 
-  const customer = await prisma.user.create({
+  const user = await prisma.user.create({
     data: {
       name: 'John Doe',
       email: 'john@example.com',
-      passwordHash: userPasswordHash,
+      password: hashedUserPassword,
       role: 'USER',
     },
   });
 
-  console.log(`👤 Users seeded: ${admin.email} (ADMIN), ${customer.email} (USER)`);
+  console.log(`👤 Users seeded: ${admin.email} (ADMIN), ${user.email} (USER)`);
 
-  // 3. Create Sample Car Inventory
-  const cars = await prisma.car.createMany({
-    data: [
-      {
-        make: 'Tesla',
-        model: 'Model S Plaid',
-        year: 2023,
-        price: 89990,
-        mileage: 4500,
-        status: 'AVAILABLE',
-      },
-      {
-        make: 'Porsche',
-        model: '911 Carrera',
-        year: 2022,
-        price: 114000,
-        mileage: 8200,
-        status: 'AVAILABLE',
-      },
-      {
-        make: 'BMW',
-        model: 'M4 Competition',
-        year: 2023,
-        price: 78500,
-        mileage: 3100,
-        status: 'AVAILABLE',
-      },
-      {
-        make: 'Audi',
-        model: 'RS6 Avant',
-        year: 2021,
-        price: 109000,
-        mileage: 14200,
-        status: 'AVAILABLE',
-      },
-      {
-        make: 'Mercedes-Benz',
-        model: 'AMG GT',
-        year: 2022,
-        price: 118000,
-        mileage: 6000,
-        status: 'AVAILABLE',
-      },
-      {
-        make: 'Ford',
-        model: 'Mustang Mach 1',
-        year: 2021,
-        price: 53000,
-        mileage: 18500,
-        status: 'AVAILABLE',
-      },
-    ],
-  });
+  const cars = [
+    { make: 'Tesla', model: 'Model 3', year: 2023, price: 42990, mileage: 5000, quantity: 5, status: 'AVAILABLE' as const },
+    { make: 'Porsche', model: '911 Carrera', year: 2022, price: 114000, mileage: 8200, quantity: 3, status: 'AVAILABLE' as const },
+    { make: 'BMW', model: 'M4 Competition', year: 2024, price: 86500, mileage: 1200, quantity: 4, status: 'AVAILABLE' as const },
+    { make: 'Audi', model: 'RS6 Avant', year: 2023, price: 125000, mileage: 4500, quantity: 2, status: 'AVAILABLE' as const },
+    { make: 'Mercedes-Benz', model: 'AMG GT', year: 2021, price: 118000, mileage: 14000, quantity: 5, status: 'AVAILABLE' as const },
+    { make: 'Ford', model: 'Mustang Mach 1', year: 2022, price: 58000, mileage: 9000, quantity: 3, status: 'AVAILABLE' as const },
+  ];
 
-  console.log(`🚗 Seeded ${cars.count} vehicles into inventory.`);
+  for (const car of cars) {
+    await prisma.car.create({ data: car });
+  }
+
+  console.log(`🚗 Seeded ${cars.length} vehicles into inventory with quantities.`);
   console.log('✅ Database seeding complete.');
 }
 

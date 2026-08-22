@@ -1,82 +1,147 @@
-import * as bcrypt from 'bcryptjs';
-import * as crypto from 'crypto';
-import * as jwt from 'jsonwebtoken';
-import type { IUserRepository } from '../repositories/user.repository';
-import type {
-  CreateUserDTO,
-  LoginDTO,
-  User,
-  UserResponse,
-  AuthResponse,
-} from '../models/user.model';
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import { randomUUID } from 'crypto';
+import { IUserRepository } from '../repositories/user.repository';
+import { User } from '../models/user.model';
+
+export interface DecodedToken {
+  id: string;
+  userId: string;
+  email: string;
+  role: string;
+}
 
 export class AuthService {
+  private jwtSecret: string;
+
   constructor(
     private userRepository: IUserRepository,
-    private jwtSecret: string = process.env.JWT_SECRET || 'test-jwt-secret'
-  ) {}
+    jwtSecret?: string
+  ) {
+    this.jwtSecret = jwtSecret || process.env.JWT_SECRET || 'fallback_secret';
+  }
 
-  async register(data: CreateUserDTO): Promise<UserResponse> {
-    const existing = await this.userRepository.findByEmail(data.email);
+  async register(
+    nameOrPayload: string | { name?: string; fullName?: string; email: string; password: string; role?: 'USER' | 'ADMIN' },
+    emailParam?: string,
+    passwordParam?: string
+  ): Promise<any> {
+    let name: string;
+    let email: string;
+    let password: string;
+    let role: 'USER' | 'ADMIN' = 'USER';
+
+    if (typeof nameOrPayload === 'object' && nameOrPayload !== null) {
+      name = nameOrPayload.name || nameOrPayload.fullName || '';
+      email = nameOrPayload.email;
+      password = nameOrPayload.password;
+      if (nameOrPayload.role) {
+        role = nameOrPayload.role;
+      }
+    } else {
+      name = nameOrPayload;
+      email = emailParam || '';
+      password = passwordParam || '';
+    }
+
+    if (!name || !email || !password) {
+      throw new Error('Name, email, and password are required');
+    }
+
+    const existing = await this.userRepository.findByEmail(email);
     if (existing) {
       throw new Error('Email is already in use');
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash(data.password, salt);
-
-    const newUser: User = {
-      id: crypto.randomUUID(),
-      name: data.name,
-      email: data.email,
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user: User = {
+      id: randomUUID(),
+      name,
+      email,
       passwordHash,
-      role: data.role || 'USER',
+      role,
       createdAt: new Date(),
     };
 
-    const savedUser = await this.userRepository.create(newUser);
-    const { passwordHash: _, ...response } = savedUser;
-    return response;
+    const created = await this.userRepository.create(user);
+    const token = this.generateToken(created);
+
+    const { passwordHash: _, ...userWithoutPassword } = created;
+    return {
+      ...userWithoutPassword,
+      token,
+      user: userWithoutPassword,
+    };
   }
 
-  async login(credentials: LoginDTO): Promise<AuthResponse> {
-    const user = await this.userRepository.findByEmail(credentials.email);
+  async login(
+    emailOrPayload: string | { email: string; password: string },
+    passwordParam?: string
+  ): Promise<{ token: string; user: any }> {
+    let email: string;
+    let password: string;
+
+    if (typeof emailOrPayload === 'object' && emailOrPayload !== null) {
+      email = emailOrPayload.email;
+      password = emailOrPayload.password;
+    } else {
+      email = emailOrPayload;
+      password = passwordParam || '';
+    }
+
+    if (!email || !password) {
+      throw new Error('Email and password are required');
+    }
+
+    const user = await this.userRepository.findByEmail(email);
     if (!user) {
       throw new Error('Invalid credentials');
     }
 
-    const isMatch = await bcrypt.compare(credentials.password, user.passwordHash);
-    if (!isMatch) {
+    const storedHash = user.passwordHash || (user as any).password;
+    if (!storedHash) {
       throw new Error('Invalid credentials');
     }
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      this.jwtSecret,
-      { expiresIn: '1d' }
-    );
+    const isValid = await bcrypt.compare(password, storedHash);
+    if (!isValid) {
+      throw new Error('Invalid credentials');
+    }
 
-    const { passwordHash: _, ...userResponse } = user;
-    return {
-      user: userResponse,
-      token,
+    const token = this.generateToken(user);
+    const userWithoutPassword = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      createdAt: user.createdAt,
     };
+
+    return { token, user: userWithoutPassword };
   }
 
-  verifyToken(token: string): { id: string; email: string; role: 'USER' | 'ADMIN' } {
+  generateToken(user: User): string {
+    return jwt.sign(
+      { id: user.id, userId: user.id, email: user.email, role: user.role },
+      this.jwtSecret,
+      { expiresIn: '7d' }
+    );
+  }
+
+  verifyToken(token: string): DecodedToken {
     try {
-      return jwt.verify(token, this.jwtSecret) as {
-        id: string;
-        email: string;
-        role: 'USER' | 'ADMIN';
-      };
+      return jwt.verify(token, this.jwtSecret) as DecodedToken;
     } catch {
       throw new Error('Invalid or expired token');
     }
   }
 
-  authorizeRole(token: string, allowedRoles: Array<'USER' | 'ADMIN'>): boolean {
-    const payload = this.verifyToken(token);
-    return allowedRoles.includes(payload.role);
+  authorizeRole(token: string, allowedRoles: string[]): boolean {
+    try {
+      const decoded = this.verifyToken(token);
+      return allowedRoles.includes(decoded.role);
+    } catch {
+      return false;
+    }
   }
 }

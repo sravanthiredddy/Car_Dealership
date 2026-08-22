@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeAll, beforeEach } from '@jest/globals';
 import { AuthService } from '../src/services/auth.service';
 import { InMemoryUserRepository } from '../src/repositories/user.repository';
 

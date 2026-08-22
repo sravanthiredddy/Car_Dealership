@@ -7,6 +7,7 @@ export interface Car {
   year: number;
   price: number;
   mileage: number;
+  quantity: number;
   status: CarStatus;
   createdAt: Date;
   updatedAt: Date;
@@ -18,9 +19,15 @@ export type CreateCarDTO = {
   year: number;
   price: number;
   mileage: number;
+  quantity?: number;
 };
 
-export type UpdateCarDTO = Partial<Omit<CreateCarDTO, 'year'>> & {
+export type UpdateCarDTO = {
+  make?: string;
+  model?: string;
+  price?: number;
+  mileage?: number;
+  quantity?: number;
   status?: CarStatus;
 };
 

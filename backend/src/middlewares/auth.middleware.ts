@@ -1,37 +1,44 @@
 import { Request, Response, NextFunction } from 'express';
-import { AuthService } from '../services/auth.service';
+import jwt from 'jsonwebtoken';
 
-export interface AuthenticatedRequest extends Request {
+const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
+
+export interface AuthRequest extends Request {
   user?: {
-    id: string;
+    userId: string;
+    id?: string;
     email: string;
-    role: 'USER' | 'ADMIN';
+    role: string;
   };
 }
 
-export const createAuthMiddleware = (authService: AuthService) => {
-  return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Authorization token required' });
-    }
+export const authenticateToken = (req: AuthRequest, res: Response, next: NextFunction): void => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : authHeader;
 
-    const token = authHeader.split(' ')[1];
-    try {
-      const decoded = authService.verifyToken(token);
-      req.user = decoded;
-      next();
-    } catch {
-      return res.status(401).json({ error: 'Invalid or expired token' });
-    }
-  };
+  if (!token) {
+    res.status(401).json({ error: 'Access token is required' });
+    return;
+  }
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as any;
+    req.user = {
+      userId: decoded.userId || decoded.id,
+      id: decoded.userId || decoded.id,
+      email: decoded.email,
+      role: decoded.role,
+    };
+    next();
+  } catch (err) {
+    res.status(403).json({ error: 'Invalid or expired token' });
+  }
 };
 
-export const requireRole = (allowedRoles: Array<'USER' | 'ADMIN'>) => {
-  return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    if (!req.user || !allowedRoles.includes(req.user.role)) {
-      return res.status(403).json({ error: 'Forbidden: Insufficient permissions' });
-    }
-    next();
-  };
+export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction): void => {
+  if (!req.user || req.user.role !== 'ADMIN') {
+    res.status(403).json({ error: 'Admin access required' });
+    return;
+  }
+  next();
 };

@@ -13,10 +13,17 @@ export class CarService {
       throw new Error('Invalid vehicle year');
     }
 
+    const qty = data.quantity !== undefined ? Number(data.quantity) : 1;
+
     const newCar: Car = {
       id: crypto.randomUUID(),
-      ...data,
-      status: 'AVAILABLE',
+      make: data.make,
+      model: data.model,
+      year: data.year,
+      price: Number(data.price),
+      mileage: data.mileage,
+      quantity: qty,
+      status: qty > 0 ? 'AVAILABLE' : 'SOLD',
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -37,11 +44,37 @@ export class CarService {
   }
 
   async updateCar(id: string, updates: UpdateCarDTO): Promise<Car> {
-    if (updates.price !== undefined && updates.price <= 0) {
-      throw new Error('Price must be greater than 0');
+    const existing = await this.carRepository.findById(id);
+    if (!existing) {
+      throw new Error('Car not found');
     }
 
-    const updated = await this.carRepository.update(id, updates);
+    const payload: Partial<Car> = { ...updates, updatedAt: new Date() };
+
+    // 1. Price validation & update
+    if (updates.price !== undefined) {
+      const parsedPrice = Number(updates.price);
+      if (isNaN(parsedPrice) || parsedPrice <= 0) {
+        throw new Error('Price must be greater than 0');
+      }
+      payload.price = parsedPrice;
+    }
+
+    // 2. Quantity & Status restock logic
+    if (updates.quantity !== undefined) {
+      const parsedQty = Number(updates.quantity);
+      if (isNaN(parsedQty) || parsedQty < 0) {
+        throw new Error('Quantity cannot be negative');
+      }
+      payload.quantity = parsedQty;
+
+      // Automatically switch between AVAILABLE and SOLD
+      if (!updates.status) {
+        payload.status = parsedQty > 0 ? 'AVAILABLE' : 'SOLD';
+      }
+    }
+
+    const updated = await this.carRepository.update(id, payload);
     if (!updated) {
       throw new Error('Car not found');
     }

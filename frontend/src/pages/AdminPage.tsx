@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { PlusCircle, ShieldAlert } from 'lucide-react';
+import { PlusCircle } from 'lucide-react';
 
 export const AdminPage: React.FC = () => {
   const { isAdmin } = useAuth();
@@ -13,6 +13,7 @@ export const AdminPage: React.FC = () => {
   const [year, setYear] = useState<number>(2024);
   const [price, setPrice] = useState<number>(50000);
   const [mileage, setMileage] = useState<number>(0);
+  const [quantity, setQuantity] = useState<number>(5);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
@@ -31,6 +32,7 @@ export const AdminPage: React.FC = () => {
         year: Number(year),
         price: Number(price),
         mileage: Number(mileage),
+        quantity: Number(quantity),
       });
       setMessage('Vehicle added to inventory successfully!');
       setMake('');
@@ -49,8 +51,16 @@ export const AdminPage: React.FC = () => {
           <span>Add New Vehicle to Inventory</span>
         </h1>
 
-        {message && <div className="mb-4 bg-emerald-900/50 border border-emerald-500 text-emerald-200 text-sm p-3 rounded">{message}</div>}
-        {error && <div className="mb-4 bg-rose-900/50 border border-rose-500 text-rose-200 text-sm p-3 rounded">{error}</div>}
+        {message && (
+          <div className="mb-4 bg-emerald-900/50 border border-emerald-500 text-emerald-200 text-sm p-3 rounded">
+            {message}
+          </div>
+        )}
+        {error && (
+          <div className="mb-4 bg-rose-900/50 border border-rose-500 text-rose-200 text-sm p-3 rounded">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleAddCar} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -78,7 +88,7 @@ export const AdminPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-300 mb-1">Year</label>
               <input
@@ -99,6 +109,9 @@ export const AdminPage: React.FC = () => {
                 className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm focus:outline-none focus:border-blue-500"
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-300 mb-1">Mileage (mi)</label>
               <input
@@ -106,6 +119,17 @@ export const AdminPage: React.FC = () => {
                 required
                 value={mileage}
                 onChange={(e) => setMileage(Number(e.target.value))}
+                className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm focus:outline-none focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-300 mb-1">Initial Stock (Quantity)</label>
+              <input
+                type="number"
+                min="1"
+                required
+                value={quantity}
+                onChange={(e) => setQuantity(Number(e.target.value))}
                 className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm focus:outline-none focus:border-blue-500"
               />
             </div>

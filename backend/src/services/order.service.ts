@@ -1,7 +1,7 @@
-import * as crypto from 'crypto';
 import { IOrderRepository } from '../repositories/order.repository';
 import { ICarRepository } from '../repositories/car.repository';
 import { Order, CreateOrderDTO } from '../models/order.model';
+import { randomUUID } from 'crypto';
 
 export class OrderService {
   constructor(
@@ -12,63 +12,69 @@ export class OrderService {
   async createOrder(dto: CreateOrderDTO): Promise<Order> {
     const car = await this.carRepository.findById(dto.carId);
     if (!car) {
-      throw new Error('Car not found');
+      throw new Error('Vehicle not found');
     }
 
-    if (car.status !== 'AVAILABLE') {
-      throw new Error(`Cannot reserve car with status: ${car.status}`);
+    const availableStock = car.quantity !== undefined ? car.quantity : 1;
+    if (car.status !== 'AVAILABLE' || availableStock <= 0) {
+      throw new Error('Vehicle is not available for reservation');
     }
 
-    // Reserve the car
-    await this.carRepository.update(car.id, { status: 'RESERVED' });
-
-    const newOrder: Order = {
-      id: crypto.randomUUID(),
+    const order: Order = {
+      id: randomUUID(),
       userId: dto.userId,
       carId: dto.carId,
       totalPrice: car.price,
-      status: 'PENDING',
+      status: 'CONFIRMED',
       createdAt: new Date(),
       updatedAt: new Date(),
     };
 
-    return this.orderRepository.create(newOrder);
-  }
+    const createdOrder = await this.orderRepository.create(order);
 
-  async completeOrder(orderId: string): Promise<Order> {
-    const order = await this.orderRepository.findById(orderId);
-    if (!order) {
-      throw new Error('Order not found');
-    }
+    // Decrement stock & update status
+    const remainingQty = availableStock - 1;
+    await this.carRepository.update(car.id, {
+      quantity: remainingQty,
+      status: remainingQty > 0 ? 'AVAILABLE' : 'SOLD',
+    });
 
-    if (order.status !== 'PENDING') {
-      throw new Error(`Cannot complete an order with status: ${order.status}`);
-    }
-
-    await this.carRepository.update(order.carId, { status: 'SOLD' });
-
-    const updated = await this.orderRepository.update(orderId, { status: 'COMPLETED' });
-    return updated!;
-  }
-
-  async cancelOrder(orderId: string): Promise<Order> {
-    const order = await this.orderRepository.findById(orderId);
-    if (!order) {
-      throw new Error('Order not found');
-    }
-
-    if (order.status !== 'PENDING') {
-      throw new Error(`Cannot cancel an order with status: ${order.status}`);
-    }
-
-    // Free the car back to AVAILABLE
-    await this.carRepository.update(order.carId, { status: 'AVAILABLE' });
-
-    const updated = await this.orderRepository.update(orderId, { status: 'CANCELLED' });
-    return updated!;
+    return createdOrder;
   }
 
   async getUserOrders(userId: string): Promise<Order[]> {
     return this.orderRepository.findByUserId(userId);
+  }
+
+  async cancelOrder(orderId: string, userId?: string): Promise<Order> {
+    const order = await this.orderRepository.findById(orderId);
+    if (!order) {
+      throw new Error('Order not found');
+    }
+
+    if (userId && order.userId !== userId) {
+      throw new Error('Unauthorized to cancel this order');
+    }
+
+    if (order.status === 'CANCELLED') {
+      throw new Error('Order is already cancelled');
+    }
+
+    const updatedOrder = await this.orderRepository.update(orderId, {
+      status: 'CANCELLED',
+      updatedAt: new Date(),
+    });
+
+    // Restore vehicle stock
+    const car = await this.carRepository.findById(order.carId);
+    if (car) {
+      const restoredQty = (car.quantity ?? 0) + 1;
+      await this.carRepository.update(car.id, {
+        quantity: restoredQty,
+        status: 'AVAILABLE',
+      });
+    }
+
+    return updatedOrder!;
   }
 }
