@@ -16,14 +16,14 @@ export const createApp = (): Application => {
   app.use(cors());
   app.use(express.json());
 
-  // Use persistent database repositories
+  // Persistent database repositories
   const userRepo = new PrismaUserRepository();
   const carRepo = new PrismaCarRepository();
   const orderRepo = new PrismaOrderRepository();
 
   const authService = new AuthService(userRepo);
   const carService = new CarService(carRepo);
-  const orderService = new OrderService(orderRepo, carRepo);
+  const orderService = new OrderService(orderRepo, carRepo, userRepo);
 
   const apiRouter = createApiRouter(authService, carService, orderService);
   app.use('/api', apiRouter);

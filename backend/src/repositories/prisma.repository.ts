@@ -112,7 +112,7 @@ export class PrismaCarRepository implements ICarRepository {
       if (filter.maxPrice) where.price.lte = filter.maxPrice;
     }
 
-    const cars = await prisma.car.findMany({ 
+    const cars = await prisma.car.findMany({
       where,
       orderBy: { createdAt: 'desc' },
     });
@@ -153,7 +153,7 @@ export class PrismaOrderRepository implements IOrderRepository {
   }
 
   async findById(id: string): Promise<Order | null> {
-    const order = await prisma.order.findUnique({ 
+    const order = await prisma.order.findUnique({
       where: { id },
       include: { car: true },
     });
@@ -161,8 +161,16 @@ export class PrismaOrderRepository implements IOrderRepository {
   }
 
   async findByUserId(userId: string): Promise<Order[]> {
-    const orders = await prisma.order.findMany({ 
+    const orders = await prisma.order.findMany({
       where: { userId },
+      include: { car: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    return orders as unknown as Order[];
+  }
+
+  async findAll(): Promise<Order[]> {
+    const orders = await prisma.order.findMany({
       include: { car: true },
       orderBy: { createdAt: 'desc' },
     });

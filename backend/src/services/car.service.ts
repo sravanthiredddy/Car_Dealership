@@ -81,10 +81,11 @@ export class CarService {
     return updated;
   }
 
-  async deleteCar(id: string): Promise<void> {
-    const deleted = await this.carRepository.delete(id);
-    if (!deleted) {
-      throw new Error('Car not found');
-    }
+  async deleteCar(id: string): Promise<boolean> {
+  const car = await this.carRepository.findById(id);
+  if (!car) {
+    throw new Error('Car not found');
   }
+  return await this.carRepository.delete(id);
+}
 }

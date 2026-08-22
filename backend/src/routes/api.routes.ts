@@ -110,6 +110,16 @@ export const createApiRouter = (
     }
   });
 
+  // Admin Route: View all user reservations
+  router.get('/orders/all', authenticateToken, requireAdmin, async (_req: AuthRequest, res) => {
+    try {
+      const orders = await orderService.getAllOrders();
+      res.status(200).json(orders);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'Failed to fetch all orders' });
+    }
+  });
+
   router.get('/orders/my-orders', authenticateToken, async (req: AuthRequest, res) => {
     try {
       const userId = req.user?.id || req.user?.userId;

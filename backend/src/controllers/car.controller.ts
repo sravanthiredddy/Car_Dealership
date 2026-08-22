@@ -89,10 +89,12 @@ export class CarController {
   async deleteCar(req: Request, res: Response): Promise<void> {
     try {
       const id = String(req.params.id);
-      await prisma.car.delete({ where: { id } });
-      res.json({ message: 'Car deleted successfully' });
-    } catch (error) {
-      res.status(500).json({ error: 'Failed to delete car' });
+      await prisma.car.delete({
+        where: { id },
+      });
+      res.status(200).json({ message: 'Car deleted successfully' });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || 'Failed to delete car' });
     }
   }
 }

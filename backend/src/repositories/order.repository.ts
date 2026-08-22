@@ -4,6 +4,7 @@ export interface IOrderRepository {
   create(order: Order): Promise<Order>;
   findById(id: string): Promise<Order | null>;
   findByUserId(userId: string): Promise<Order[]>;
+  findAll(): Promise<Order[]>; // <-- 1. Added to interface
   update(id: string, updates: Partial<Order>): Promise<Order | null>;
 }
 
@@ -22,6 +23,11 @@ export class InMemoryOrderRepository implements IOrderRepository {
 
   async findByUserId(userId: string): Promise<Order[]> {
     return this.orders.filter((o) => o.userId === userId);
+  }
+
+  // <-- 2. Added findAll method for Admin
+  async findAll(): Promise<Order[]> {
+    return [...this.orders];
   }
 
   async update(id: string, updates: Partial<Order>): Promise<Order | null> {
